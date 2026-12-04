@@ -80,7 +80,7 @@ class MusicDownloader(
                 val title = resolved.title
                 val artist = resolved.artist
                 val durationMs = resolved.durationMs
-                val published = publishAsMp3(tempFile, title, artist, durationMs)
+                val published = publishAsMp3(tempFile, title, artist, durationMs, artworkPath)
                 val track = TrackEntity(
                     title = title,
                     artist = artist,
@@ -172,7 +172,8 @@ class MusicDownloader(
                     tempFile,
                     meta.title,
                     meta.artist,
-                    meta.durationMs
+                    meta.durationMs,
+                    meta.artworkPath
                 )
                 val track = TrackEntity(
                     title = meta.title,
@@ -192,16 +193,25 @@ class MusicDownloader(
 
     /**
      * Always publish as MP3 into public Music/ — required for Samsung Music track list.
+     * Artwork is embedded in the MP3 (ID3 APIC) so Samsung Music shows the cover.
      */
     private fun publishAsMp3(
         sourceFile: File,
         title: String,
         artist: String,
-        durationMs: Long
+        durationMs: Long,
+        artworkPath: String? = null
     ): PublicMusicStore.PublishedFile {
         val mp3File = File(context.cacheDir, "mp3_${UUID.randomUUID()}.mp3")
         return try {
-            val encoded = Mp3Converter.convertToMp3(sourceFile, mp3File, title, artist)
+            val artworkFile = artworkPath?.let { File(it) }?.takeIf { it.exists() }
+            val encoded = Mp3Converter.convertToMp3(
+                sourceFile,
+                mp3File,
+                title,
+                artist,
+                artworkFile = artworkFile
+            )
             val duration = durationMs.takeIf { it > 0 }
                 ?: metadataExtractor.extract(encoded, title).durationMs
             publicMusicStore.publish(
@@ -258,7 +268,8 @@ class MusicDownloader(
                         tempFile,
                         meta.title,
                         meta.artist,
-                        meta.durationMs
+                        meta.durationMs,
+                        meta.artworkPath
                     )
                     val track = TrackEntity(
                         title = meta.title,

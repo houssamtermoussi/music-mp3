@@ -7,6 +7,7 @@ import java.io.File
 /**
  * Re-encodes audio to MP3 + ID3 tags. Samsung Music reliably indexes MP3;
  * webm/opus/m4a are often ignored in its track list.
+ * Cover art is embedded as ID3 APIC so Samsung Music shows the icon.
  */
 object Mp3Converter {
     fun convertToMp3(
@@ -14,15 +15,32 @@ object Mp3Converter {
         output: File,
         title: String,
         artist: String,
-        album: String = "Music MP3"
+        album: String = "Music MP3",
+        artworkFile: File? = null
     ): File {
         if (output.exists()) output.delete()
 
         // Already MP3: remux + ID3 only (no re-encode) — near-instant.
-        if (input.extension.equals("mp3", ignoreCase = true)) {
-            return remuxWithTags(input, output, title, artist, album)
+        val encoded = if (input.extension.equals("mp3", ignoreCase = true)) {
+            remuxWithTags(input, output, title, artist, album)
+        } else {
+            encodeWithTags(input, output, title, artist, album)
         }
 
+        artworkFile
+            ?.takeIf { it.exists() && it.length() > 0 }
+            ?.let { Id3CoverEmbedder.embedJpeg(encoded, it) }
+
+        return encoded
+    }
+
+    private fun encodeWithTags(
+        input: File,
+        output: File,
+        title: String,
+        artist: String,
+        album: String
+    ): File {
         val session = FFmpegKit.executeWithArguments(
             arrayOf(
                 "-y",
