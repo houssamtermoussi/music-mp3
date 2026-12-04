@@ -1,5 +1,6 @@
 package com.musicmp3.app.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,11 +30,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.musicmp3.app.R
 import com.musicmp3.app.data.db.TrackEntity
 import com.musicmp3.app.ui.components.TrackArtwork
 import java.util.concurrent.TimeUnit
+
 
 @Composable
 fun PlaylistScreen(
@@ -56,22 +63,36 @@ fun PlaylistScreen(
                 )
                 .padding(horizontal = 24.dp, vertical = 28.dp)
         ) {
-            Column(modifier = Modifier.align(Alignment.BottomStart)) {
-                Text(
-                    text = "Music MP3",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.align(Alignment.BottomStart)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.music_mp3_logo),
+                    contentDescription = "Logo Music MP3",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (tracks.isEmpty()) {
-                        "Ajoutez un lien audio pour commencer"
-                    } else {
-                        "${tracks.size} titre${if (tracks.size > 1) "s" else ""} dans la playlist"
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = "Music MP3",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (tracks.isEmpty()) {
+                            "Ajoutez un lien audio pour commencer"
+                        } else {
+                            "${tracks.size} titre${if (tracks.size > 1) "s" else ""} dans la playlist"
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -83,12 +104,15 @@ fun PlaylistScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
+                    Image(
+                        painter = painterResource(R.drawable.music_mp3_logo),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(88.dp)
+                            .clip(CircleShape)
                     )
+                    Spacer(Modifier.height(16.dp))
                     Text(
                         text = "Votre playlist est vide.\nPartagez un lien audio ou ajoutez-en un.",
                         style = MaterialTheme.typography.bodyLarge,
