@@ -37,12 +37,20 @@ object YoutubeAudioExtractor {
         val extractor = ServiceList.YouTube.getStreamExtractor(pageUrl)
         extractor.fetchPage()
 
-        val streams = extractor.audioStreams
-        val progressive = streams.filter {
-            it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+        val streams = extractor.audioStreams.filter { it.isUrl }
+        // Prefer formats Samsung Music / most players index (m4a/mp3) over webm/opus.
+        val libraryFriendly = streams.filter { isLibraryFriendly(it.format) }
+        val progressiveFriendly = libraryFriendly.filter {
+            it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
         }
-        val candidates = progressive.ifEmpty { streams.filter { it.isUrl } }
-        val best = candidates.maxWithOrNull(audioComparator)
+        val progressiveAny = streams.filter {
+            it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+        }
+
+        val best = progressiveFriendly.maxWithOrNull(audioComparator)
+            ?: libraryFriendly.maxWithOrNull(audioComparator)
+            ?: progressiveAny.maxWithOrNull(audioComparator)
+            ?: streams.maxWithOrNull(audioComparator)
             ?: throw IllegalStateException("Aucun flux audio trouvé pour cette vidéo YouTube.")
 
         val title = extractor.name.takeIf { it.isNotBlank() } ?: "Titre inconnu"
@@ -67,14 +75,20 @@ object YoutubeAudioExtractor {
         )
     }
 
-    private val audioComparator = compareByDescending<AudioStream> { it.averageBitrate }
-        .thenByDescending { formatPriority(it.format) }
+    /** Format first (Samsung Music ignores most webm/opus), then bitrate. */
+    private val audioComparator = compareByDescending<AudioStream> { formatPriority(it.format) }
+        .thenByDescending { it.averageBitrate }
+
+    private fun isLibraryFriendly(format: MediaFormat?): Boolean = when (format) {
+        MediaFormat.M4A, MediaFormat.MP3 -> true
+        else -> false
+    }
 
     private fun formatPriority(format: MediaFormat?): Int = when (format) {
-        MediaFormat.M4A -> 3
-        MediaFormat.MP3 -> 2
+        MediaFormat.M4A -> 4
+        MediaFormat.MP3 -> 3
+        MediaFormat.OGG -> 2
         MediaFormat.WEBMA_OPUS, MediaFormat.OPUS, MediaFormat.WEBMA -> 1
-        MediaFormat.OGG -> 1
         else -> 0
     }
 

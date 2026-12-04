@@ -16,6 +16,10 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            // Keep APK smaller: skip x86 emulator ABIs for FFmpeg.
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     buildTypes {
@@ -84,4 +88,7 @@ dependencies {
     // YouTube (et autres services NewPipe) — extraction de flux audio
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+
+    // Convert any YouTube/audio stream to MP3 so Samsung Music indexes it.
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9")
 }

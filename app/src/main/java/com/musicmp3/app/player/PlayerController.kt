@@ -10,6 +10,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.musicmp3.app.data.db.TrackEntity
+import com.musicmp3.app.download.PublicMusicStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -149,7 +150,7 @@ class PlayerController(context: Context) {
             .build()
         return MediaItem.Builder()
             .setMediaId(id.toString())
-            .setUri(android.net.Uri.fromFile(File(filePath)))
+            .setUri(PublicMusicStore.toPlaybackUri(filePath))
             .setMediaMetadata(metadata)
             .build()
     }

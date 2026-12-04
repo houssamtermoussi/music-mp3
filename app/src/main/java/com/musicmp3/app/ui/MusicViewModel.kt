@@ -74,7 +74,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isDownloading = false,
                             urlInput = "",
-                            message = UiMessage("« ${result.track.title} » ajouté à la playlist")
+                            message = UiMessage("« ${result.track.title} » ajouté — visible aussi dans Samsung Music")
                         )
                     }
                 }
@@ -124,7 +124,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isDownloading = false,
                             urlInput = "",
-                            message = UiMessage("« ${result.track.title} » ajouté à la playlist")
+                            message = UiMessage("« ${result.track.title} » ajouté — visible aussi dans Samsung Music")
                         )
                     }
                 }
@@ -149,7 +149,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     _importState.update {
                         it.copy(
                             isDownloading = false,
-                            message = UiMessage("« ${result.track.title} » ajouté à la playlist")
+                            message = UiMessage("« ${result.track.title} » ajouté — visible aussi dans Samsung Music")
                         )
                     }
                 }

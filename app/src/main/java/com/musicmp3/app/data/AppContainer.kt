@@ -14,7 +14,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
     private val database = MusicDatabase.getInstance(context)
 
     override val trackRepository: TrackRepository by lazy {
-        TrackRepository(database.trackDao())
+        TrackRepository(context.applicationContext, database.trackDao())
     }
 
     override val musicDownloader: MusicDownloader by lazy {
