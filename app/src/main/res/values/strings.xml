@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Music MP3</string>
+    <string name="playlist">Playlist</string>
+    <string name="add_from_link">Ajouter un lien</string>
+    <string name="paste_link_hint">Collez un lien audio direct (.mp3, .m4a…)</string>
+    <string name="download">Télécharger</string>
+    <string name="empty_playlist">Votre playlist est vide.\nPartagez un lien audio ou ajoutez-en un.</string>
+    <string name="downloading">Téléchargement…</string>
+    <string name="download_success">Ajouté à la playlist</string>
+    <string name="download_error">Impossible de télécharger ce lien</string>
+    <string name="unsupported_link">Lien non supporté. Utilisez un fichier audio direct (mp3, m4a, ogg, flac, wav).</string>
+    <string name="now_playing">En lecture</string>
+    <string name="unknown_title">Titre inconnu</string>
+    <string name="unknown_artist">Artiste inconnu</string>
+    <string name="delete">Supprimer</string>
+    <string name="notification_channel_name">Lecture musicale</string>
+    <string name="notification_channel_desc">Contrôles de lecture en cours</string>
+</resources>
