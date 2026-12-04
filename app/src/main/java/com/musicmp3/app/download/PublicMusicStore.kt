@@ -10,8 +10,6 @@ import android.provider.MediaStore
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * Publishes audio into shared Music storage so players like Samsung Music can index it.
@@ -142,15 +140,14 @@ class PublicMusicStore(private val context: Context) {
         )
     }
 
+    /** Fire-and-forget — MediaStore already indexes on IS_PENDING=0; no need to block. */
     private fun scanAndWait(absolutePath: String, mime: String) {
-        val latch = CountDownLatch(1)
         MediaScannerConnection.scanFile(
             context,
             arrayOf(absolutePath),
-            arrayOf(mime)
-        ) { _, _ -> latch.countDown() }
-        // Don't block forever if scanner never callbacks on some OEMs.
-        latch.await(3, TimeUnit.SECONDS)
+            arrayOf(mime),
+            null
+        )
     }
 
     private fun queryDataPath(uri: Uri): String? {

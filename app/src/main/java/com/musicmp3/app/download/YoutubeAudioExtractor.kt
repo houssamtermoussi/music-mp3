@@ -38,18 +38,16 @@ object YoutubeAudioExtractor {
         extractor.fetchPage()
 
         val streams = extractor.audioStreams.filter { it.isUrl }
-        // Prefer formats Samsung Music / most players index (m4a/mp3) over webm/opus.
+        // Prefer progressive HTTP (faster single-file download) and formats that convert quickly.
+        val progressive = streams.filter {
+            it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+        }
+        val progressiveFriendly = progressive.filter { isLibraryFriendly(it.format) }
         val libraryFriendly = streams.filter { isLibraryFriendly(it.format) }
-        val progressiveFriendly = libraryFriendly.filter {
-            it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
-        }
-        val progressiveAny = streams.filter {
-            it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
-        }
 
         val best = progressiveFriendly.maxWithOrNull(audioComparator)
             ?: libraryFriendly.maxWithOrNull(audioComparator)
-            ?: progressiveAny.maxWithOrNull(audioComparator)
+            ?: progressive.maxWithOrNull(audioComparator)
             ?: streams.maxWithOrNull(audioComparator)
             ?: throw IllegalStateException("Aucun flux audio trouvé pour cette vidéo YouTube.")
 
@@ -75,9 +73,11 @@ object YoutubeAudioExtractor {
         )
     }
 
-    /** Format first (Samsung Music ignores most webm/opus), then bitrate. */
+    /**
+     * Prefer MP3 (no re-encode), then M4A. Cap around 160 kbps: smaller download + faster convert.
+     */
     private val audioComparator = compareByDescending<AudioStream> { formatPriority(it.format) }
-        .thenByDescending { it.averageBitrate }
+        .thenByDescending { bitrateScore(it.averageBitrate) }
 
     private fun isLibraryFriendly(format: MediaFormat?): Boolean = when (format) {
         MediaFormat.M4A, MediaFormat.MP3 -> true
@@ -85,11 +85,20 @@ object YoutubeAudioExtractor {
     }
 
     private fun formatPriority(format: MediaFormat?): Int = when (format) {
+        MediaFormat.MP3 -> 5 // already MP3 → skip lame encode
         MediaFormat.M4A -> 4
-        MediaFormat.MP3 -> 3
         MediaFormat.OGG -> 2
         MediaFormat.WEBMA_OPUS, MediaFormat.OPUS, MediaFormat.WEBMA -> 1
         else -> 0
+    }
+
+    /** Prefer ~128–160 kbps; penalize very high bitrates that only slow download/convert. */
+    private fun bitrateScore(bitrate: Int): Int {
+        if (bitrate <= 0) return 0
+        // NewPipe may report bps or kbps depending on stream metadata.
+        val bps = if (bitrate < 1_000) bitrate * 1_000 else bitrate
+        val target = 160_000
+        return target - kotlin.math.abs(bps - target)
     }
 
     private fun extensionFor(stream: AudioStream): String = when (stream.format) {

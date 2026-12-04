@@ -18,13 +18,21 @@ object Mp3Converter {
     ): File {
         if (output.exists()) output.delete()
 
+        // Already MP3: remux + ID3 only (no re-encode) — near-instant.
+        if (input.extension.equals("mp3", ignoreCase = true)) {
+            return remuxWithTags(input, output, title, artist, album)
+        }
+
         val session = FFmpegKit.executeWithArguments(
             arrayOf(
                 "-y",
                 "-i", input.absolutePath,
                 "-vn",
                 "-codec:a", "libmp3lame",
-                "-q:a", "2",
+                // q:a 5 ≈ 130 kbps — good quality, much faster than q:a 2
+                "-q:a", "5",
+                "-compression_level", "0",
+                "-threads", "0",
                 "-metadata", "title=${sanitizeTag(title)}",
                 "-metadata", "artist=${sanitizeTag(artist)}",
                 "-metadata", "album=${sanitizeTag(album)}",
@@ -40,6 +48,36 @@ object Mp3Converter {
                 ?: "code=${session.returnCode}"
             throw IllegalStateException("Conversion MP3 échouée: $detail")
         }
+        return output
+    }
+
+    private fun remuxWithTags(
+        input: File,
+        output: File,
+        title: String,
+        artist: String,
+        album: String
+    ): File {
+        val session = FFmpegKit.executeWithArguments(
+            arrayOf(
+                "-y",
+                "-i", input.absolutePath,
+                "-c", "copy",
+                "-metadata", "title=${sanitizeTag(title)}",
+                "-metadata", "artist=${sanitizeTag(artist)}",
+                "-metadata", "album=${sanitizeTag(album)}",
+                "-id3v2_version", "3",
+                output.absolutePath
+            )
+        )
+
+        if (ReturnCode.isSuccess(session.returnCode) && output.exists() && output.length() >= 1024) {
+            return output
+        }
+
+        // Fallback: plain copy if remux fails (tags still set via MediaStore).
+        output.delete()
+        input.copyTo(output, overwrite = true)
         return output
     }
 

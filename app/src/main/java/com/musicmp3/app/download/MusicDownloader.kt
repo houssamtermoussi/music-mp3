@@ -5,6 +5,8 @@ import android.net.Uri
 import com.musicmp3.app.data.db.TrackEntity
 import com.musicmp3.app.data.repository.TrackRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -61,43 +63,30 @@ class MusicDownloader(
             val resolved = YoutubeAudioExtractor.resolve(pageUrl)
             val tempFile = File(context.cacheDir, "dl_${UUID.randomUUID()}.${resolved.extension}")
 
-            val request = Request.Builder()
-                .url(resolved.streamUrl)
-                .header("User-Agent", ExtractorHttpDownloader.USER_AGENT)
-                .header("Accept", "*/*")
-                .header("Referer", "https://www.youtube.com/")
-                .build()
-
             try {
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        return DownloadResult.Error("Erreur HTTP ${response.code} (flux YouTube)")
+                // Download audio + artwork in parallel; use YouTube meta (skip slow MediaMetadataRetriever).
+                val artworkPath = coroutineScope {
+                    val artJob = async {
+                        resolved.thumbnailUrl?.let { downloadArtwork(it) }
                     }
-                    val body = response.body ?: return DownloadResult.Error("Réponse vide")
-                    body.byteStream().use { input ->
-                        FileOutputStream(tempFile).use { output -> input.copyTo(output) }
-                    }
+                    downloadYoutubeStream(resolved.streamUrl, tempFile)
+                    artJob.await()
                 }
 
                 if (tempFile.length() < 1024) {
                     return DownloadResult.Error("Fichier audio YouTube trop petit ou invalide.")
                 }
 
-                val artworkPath = resolved.thumbnailUrl?.let { downloadArtwork(it) }
-                val meta = metadataExtractor.extract(tempFile, resolved.title)
-                val title = meta.title.takeIf { it != "Titre inconnu" } ?: resolved.title
-                val artist = when {
-                    meta.artist != "Artiste inconnu" -> meta.artist
-                    else -> resolved.artist
-                }
-                val durationMs = meta.durationMs.takeIf { it > 0 } ?: resolved.durationMs
+                val title = resolved.title
+                val artist = resolved.artist
+                val durationMs = resolved.durationMs
                 val published = publishAsMp3(tempFile, title, artist, durationMs)
                 val track = TrackEntity(
                     title = title,
                     artist = artist,
                     durationMs = durationMs,
                     filePath = published.playbackUri,
-                    artworkPath = meta.artworkPath ?: artworkPath,
+                    artworkPath = artworkPath,
                     sourceUrl = pageUrl
                 )
                 val id = trackRepository.insert(track)
@@ -110,6 +99,25 @@ class MusicDownloader(
                 e.message?.takeIf { it.isNotBlank() }
                     ?: "Impossible d’extraire l’audio YouTube"
             )
+        }
+    }
+
+    private fun downloadYoutubeStream(streamUrl: String, dest: File) {
+        val request = Request.Builder()
+            .url(streamUrl)
+            .header("User-Agent", ExtractorHttpDownloader.USER_AGENT)
+            .header("Accept", "*/*")
+            .header("Referer", "https://www.youtube.com/")
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException("Erreur HTTP ${response.code} (flux YouTube)")
+            }
+            val body = response.body ?: throw IllegalStateException("Réponse vide")
+            body.byteStream().use { input ->
+                FileOutputStream(dest).use { output -> input.copyTo(output) }
+            }
         }
     }
 
