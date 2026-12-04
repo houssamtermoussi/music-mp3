@@ -85,7 +85,7 @@ fun PlaylistScreen(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (tracks.isEmpty()) {
-                            "Ajoutez un lien audio pour commencer"
+                            "Ajoutez un lien YouTube ou audio pour commencer"
                         } else {
                             "${tracks.size} titre${if (tracks.size > 1) "s" else ""} dans la playlist"
                         },
@@ -114,7 +114,7 @@ fun PlaylistScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Votre playlist est vide.\nPartagez un lien audio ou ajoutez-en un.",
+                        text = "Votre playlist est vide.\nPartagez un lien YouTube ou audio, ou ajoutez-en un.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -48,8 +48,9 @@ fun AddLinkScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Collez un lien direct vers un fichier audio (.mp3, .m4a, .ogg, .flac, .wav). " +
-                "Vous pouvez aussi partager un lien ou un fichier audio vers cette app.",
+            text = "Collez un lien YouTube (youtube.com, youtu.be, music.youtube.com) " +
+                "ou un fichier audio direct (.mp3, .m4a, .ogg, .flac, .wav). " +
+                "Vous pouvez aussi partager un lien vers cette app.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -59,8 +60,8 @@ fun AddLinkScreen(
             value = state.urlInput,
             onValueChange = onUrlChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Lien audio") },
-            placeholder = { Text("https://exemple.com/morceau.mp3") },
+            label = { Text("Lien YouTube ou audio") },
+            placeholder = { Text("https://youtu.be/… ou fichier.mp3") },
             minLines = 3,
             shape = RoundedCornerShape(16.dp),
             enabled = !state.isDownloading
@@ -106,8 +107,8 @@ fun AddLinkScreen(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Depuis Chrome, WhatsApp ou Files : Partager → Music MP3. " +
-                "Le titre, l’artiste et la pochette sont lus depuis les métadonnées du fichier.",
+            text = "Depuis Chrome, WhatsApp ou YouTube : Partager → Music MP3. " +
+                "Pour YouTube, le titre, la chaîne et la miniature sont récupérés automatiquement.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

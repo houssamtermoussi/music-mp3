@@ -62,7 +62,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val url = _importState.value.urlInput.trim()
         if (url.isBlank()) {
             _importState.update {
-                it.copy(message = UiMessage("Collez un lien audio.", isError = true))
+                it.copy(message = UiMessage("Collez un lien YouTube ou audio.", isError = true))
             }
             return
         }

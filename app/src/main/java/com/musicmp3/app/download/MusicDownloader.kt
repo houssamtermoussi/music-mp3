@@ -37,75 +37,154 @@ class MusicDownloader(
     }
 
     suspend fun downloadFromUrl(url: String): DownloadResult = withContext(Dispatchers.IO) {
+        if (AudioUrlUtils.isYouTubeUrl(url)) {
+            return@withContext downloadFromYoutube(url)
+        }
+
         if (AudioUrlUtils.isBlockedStreamingHost(url)) {
             return@withContext DownloadResult.Error(
-                "Les plateformes de streaming (YouTube, Spotify, etc.) ne sont pas supportées. " +
-                    "Utilisez un lien direct vers un fichier audio (.mp3, .m4a…)."
+                "Cette plateforme de streaming (Spotify, Deezer, etc.) n’est pas supportée. " +
+                    "Utilisez un lien YouTube ou un fichier audio direct (.mp3, .m4a…)."
             )
         }
 
         try {
+            downloadDirectAudio(url, userAgent = "MusicMP3/1.0 (Android)")
+        } catch (e: Exception) {
+            DownloadResult.Error(e.message ?: "Téléchargement échoué")
+        }
+    }
+
+    private suspend fun downloadFromYoutube(pageUrl: String): DownloadResult {
+        return try {
+            val resolved = YoutubeAudioExtractor.resolve(pageUrl)
+            val musicDir = File(context.filesDir, "music").apply { mkdirs() }
+            val outFile = File(musicDir, "${UUID.randomUUID()}.${resolved.extension}")
+
             val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "MusicMP3/1.0 (Android)")
+                .url(resolved.streamUrl)
+                .header("User-Agent", ExtractorHttpDownloader.USER_AGENT)
+                .header("Accept", "*/*")
+                .header("Referer", "https://www.youtube.com/")
                 .build()
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    return@withContext DownloadResult.Error("Erreur HTTP ${response.code}")
+                    return DownloadResult.Error("Erreur HTTP ${response.code} (flux YouTube)")
                 }
-
-                val body = response.body ?: return@withContext DownloadResult.Error("Réponse vide")
-                val contentType = body.contentType()?.toString()
-                val finalUrl = response.request.url.toString()
-
-                val hasAudioExt = AudioUrlUtils.guessExtension(finalUrl, contentType).let {
-                    it in setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav", "wma")
-                }
-                if (!AudioUrlUtils.isAudioContentType(contentType) && !hasAudioExt) {
-                    return@withContext DownloadResult.Error(
-                        "Ce lien ne pointe pas vers un fichier audio. " +
-                            "Content-Type: ${contentType ?: "inconnu"}"
-                    )
-                }
-
-                val ext = AudioUrlUtils.guessExtension(finalUrl, contentType)
-                val musicDir = File(context.filesDir, "music").apply { mkdirs() }
-                val fileName = "${UUID.randomUUID()}.$ext"
-                val outFile = File(musicDir, fileName)
-
+                val body = response.body ?: return DownloadResult.Error("Réponse vide")
                 body.byteStream().use { input ->
-                    FileOutputStream(outFile).use { output ->
-                        input.copyTo(output)
-                    }
+                    FileOutputStream(outFile).use { output -> input.copyTo(output) }
                 }
-
-                if (outFile.length() < 1024) {
-                    outFile.delete()
-                    return@withContext DownloadResult.Error("Fichier trop petit ou invalide.")
-                }
-
-                val fallbackTitle = Uri.parse(finalUrl).lastPathSegment
-                    ?.substringBeforeLast('.')
-                    ?.replace('_', ' ')
-                    ?.replace('-', ' ')
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "Titre inconnu"
-
-                val meta = metadataExtractor.extract(outFile, fallbackTitle)
-                val track = TrackEntity(
-                    title = meta.title,
-                    artist = meta.artist,
-                    durationMs = meta.durationMs,
-                    filePath = outFile.absolutePath,
-                    artworkPath = meta.artworkPath,
-                    sourceUrl = url
-                )
-                val id = trackRepository.insert(track)
-                DownloadResult.Success(track.copy(id = id))
             }
+
+            if (outFile.length() < 1024) {
+                outFile.delete()
+                return DownloadResult.Error("Fichier audio YouTube trop petit ou invalide.")
+            }
+
+            val artworkPath = resolved.thumbnailUrl?.let { downloadArtwork(it) }
+            val meta = metadataExtractor.extract(outFile, resolved.title)
+            val track = TrackEntity(
+                title = meta.title.takeIf { it != "Titre inconnu" } ?: resolved.title,
+                artist = when {
+                    meta.artist != "Artiste inconnu" -> meta.artist
+                    else -> resolved.artist
+                },
+                durationMs = meta.durationMs.takeIf { it > 0 } ?: resolved.durationMs,
+                filePath = outFile.absolutePath,
+                artworkPath = meta.artworkPath ?: artworkPath,
+                sourceUrl = pageUrl
+            )
+            val id = trackRepository.insert(track)
+            DownloadResult.Success(track.copy(id = id))
         } catch (e: Exception) {
-            DownloadResult.Error(e.message ?: "Téléchargement échoué")
+            DownloadResult.Error(
+                e.message?.takeIf { it.isNotBlank() }
+                    ?: "Impossible d’extraire l’audio YouTube"
+            )
+        }
+    }
+
+    private suspend fun downloadDirectAudio(url: String, userAgent: String): DownloadResult {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", userAgent)
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                return DownloadResult.Error("Erreur HTTP ${response.code}")
+            }
+
+            val body = response.body ?: return DownloadResult.Error("Réponse vide")
+            val contentType = body.contentType()?.toString()
+            val finalUrl = response.request.url.toString()
+
+            val hasAudioExt = AudioUrlUtils.guessExtension(finalUrl, contentType).let {
+                it in setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav", "wma", "webm")
+            }
+            if (!AudioUrlUtils.isAudioContentType(contentType) && !hasAudioExt) {
+                return DownloadResult.Error(
+                    "Ce lien ne pointe pas vers un fichier audio. " +
+                        "Content-Type: ${contentType ?: "inconnu"}"
+                )
+            }
+
+            val ext = AudioUrlUtils.guessExtension(finalUrl, contentType)
+            val musicDir = File(context.filesDir, "music").apply { mkdirs() }
+            val outFile = File(musicDir, "${UUID.randomUUID()}.$ext")
+
+            body.byteStream().use { input ->
+                FileOutputStream(outFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+
+            if (outFile.length() < 1024) {
+                outFile.delete()
+                return DownloadResult.Error("Fichier trop petit ou invalide.")
+            }
+
+            val fallbackTitle = Uri.parse(finalUrl).lastPathSegment
+                ?.substringBeforeLast('.')
+                ?.replace('_', ' ')
+                ?.replace('-', ' ')
+                ?.takeIf { it.isNotBlank() }
+                ?: "Titre inconnu"
+
+            val meta = metadataExtractor.extract(outFile, fallbackTitle)
+            val track = TrackEntity(
+                title = meta.title,
+                artist = meta.artist,
+                durationMs = meta.durationMs,
+                filePath = outFile.absolutePath,
+                artworkPath = meta.artworkPath,
+                sourceUrl = url
+            )
+            val id = trackRepository.insert(track)
+            return DownloadResult.Success(track.copy(id = id))
+        }
+    }
+
+    private fun downloadArtwork(url: String): String? {
+        return try {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", ExtractorHttpDownloader.USER_AGENT)
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val body = response.body ?: return null
+                val artDir = File(context.filesDir, "artwork").apply { mkdirs() }
+                val outFile = File(artDir, "${UUID.randomUUID()}.jpg")
+                body.byteStream().use { input ->
+                    FileOutputStream(outFile).use { output -> input.copyTo(output) }
+                }
+                outFile.takeIf { it.length() > 0 }?.absolutePath
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

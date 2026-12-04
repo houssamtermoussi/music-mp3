@@ -1,18 +1,19 @@
 # Music MP3
 
-Application Android Kotlin pour télécharger un fichier audio depuis un **lien direct** (ou un partage), l’ajouter automatiquement à la playlist avec titre, artiste et pochette, puis le lire hors ligne.
+Application Android Kotlin pour télécharger un fichier audio depuis un **lien YouTube** ou un **lien direct**, l’ajouter automatiquement à la playlist avec titre, artiste et pochette, puis le lire hors ligne.
 
 ## Fonctionnalités
 
-- Coller un lien audio (`.mp3`, `.m4a`, `.ogg`, `.flac`, `.wav`…)
-- Recevoir un partage depuis WhatsApp, Chrome, Fichiers, etc.
-- Extraction des métadonnées (titre, artiste, pochette ID3)
+- Coller un lien **YouTube** (`youtube.com`, `youtu.be`, `music.youtube.com`)
+- Coller un lien audio direct (`.mp3`, `.m4a`, `.ogg`, `.flac`, `.wav`…)
+- Recevoir un partage depuis WhatsApp, Chrome, YouTube, Fichiers, etc.
+- Extraction des métadonnées (titre, artiste, pochette / miniature)
 - Playlist locale (Room)
 - Lecteur avec notification Media3 / ExoPlayer
 
-## Limites importantes
+## Limites
 
-Les plateformes de streaming **protégées** (YouTube, Spotify, Deezer, Apple Music, SoundCloud…) ne sont **pas** supportées : l’app télécharge uniquement des **fichiers audio directs** que vous avez le droit d’utiliser.
+Spotify, Deezer, Apple Music, SoundCloud, etc. ne sont **pas** supportés. YouTube est géré via [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) (flux audio uniquement).
 
 ## Ouvrir le projet
 
